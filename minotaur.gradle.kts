@@ -1,15 +1,55 @@
 import com.modrinth.minotaur.Minotaur
 import com.modrinth.minotaur.ModrinthExtension
 import com.modrinth.minotaur.TaskModrinthUpload
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 
 buildscript {
     repositories {
         gradlePluginPortal()
     }
     dependencies {
-        classpath("com.modrinth.minotaur:com.modrinth.minotaur.gradle.plugin:2.8.7")
+        classpath("com.modrinth.minotaur:com.modrinth.minotaur.gradle.plugin:2.10.0")
     }
 }
+
+abstract class ModrinthUploadLock : BuildService<BuildServiceParameters.None>
+
+val modrinthUploadLock = gradle.sharedServices.registerIfAbsent("modrinthUploadLock", ModrinthUploadLock::class.java) {
+    maxParallelUsages.set(1)
+}
+
+fun modrinthSortKey(projectName: String): List<Int> {
+    val parts = projectName.split("-", limit = 2)
+    val ver = parts[0].split('.').map { it.toIntOrNull() ?: 0 }
+    val major = ver.getOrElse(0) { 0 }
+    val minor = ver.getOrElse(1) { 0 }
+    val patch = ver.getOrElse(2) { 0 }
+    // Oldest -> newest; within same MC version: forge -> neoforge -> fabric
+    // so Modrinth's reverse-chronological list shows newest Fabric on top.
+    val loaderRank = when (parts.getOrElse(1) { "" }) {
+        "forge" -> 0
+        "neoforge" -> 1
+        "fabric" -> 2
+        else -> 3
+    }
+    return listOf(major, minor, patch, loaderRank)
+}
+
+val versionComparator = Comparator<String> { a, b ->
+    val ka = modrinthSortKey(a)
+    val kb = modrinthSortKey(b)
+    for (i in 0 until minOf(ka.size, kb.size)) {
+        val cmp = ka[i].compareTo(kb[i])
+        if (cmp != 0) return@Comparator cmp
+    }
+    a.compareTo(b)
+}
+
+val orderedUploadNames: List<String> = subprojects
+    .map { it.name }
+    .filter { it.contains("-") }
+    .sortedWith(versionComparator)
 
 val modrinthProjectId = (findProperty("modrinth_project_id")?.toString()
     ?: findProperty("mod_id")?.toString()
@@ -17,28 +57,51 @@ val modrinthProjectId = (findProperty("modrinth_project_id")?.toString()
 val modDisplayName = findProperty("mod_name")?.toString() ?: rootProject.name
 val modId = findProperty("mod_id")?.toString() ?: rootProject.name.lowercase()
 val modVersion = findProperty("mod_version")?.toString() ?: "0.1.0"
-val defaultEnv = findProperty("modrinth_default_env")?.toString() ?: "Client-side only"
+// Official Minotaur 2.10+ Environment values:
+// client_only, server_only, dedicated_server_only, client_and_server,
+// client_only_server_optional, server_only_client_optional,
+// client_or_server_prefers_both, client_or_server, singleplayer_only
+val defaultEnv = findProperty("modrinth_environment")?.toString() ?: "client_only"
+
+val envChoices = linkedMapOf(
+    "Client-side only (client_only)" to "client_only",
+    "Client & server — prefers both (client_or_server_prefers_both)" to "client_or_server_prefers_both",
+    "Client required, server optional (client_only_server_optional)" to "client_only_server_optional",
+    "Client & server required (client_and_server)" to "client_and_server",
+    "Server required, client optional (server_only_client_optional)" to "server_only_client_optional",
+    "Server-side only (server_only)" to "server_only",
+    "Dedicated server only (dedicated_server_only)" to "dedicated_server_only",
+    "Client or server (client_or_server)" to "client_or_server",
+    "Singleplayer only (singleplayer_only)" to "singleplayer_only",
+    "Don't set (use project default)" to ""
+)
 
 val isModrinthRun = gradle.startParameter.taskNames.any { it.contains("modrinth", ignoreCase = true) }
+val isGradleDryRun = gradle.startParameter.isDryRun
 
 if (isModrinthRun) {
-    val tokenFile = rootProject.file("modrinth.token")
-    val tokenVal = if (tokenFile.exists()) tokenFile.readText().trim() else System.getenv("MODRINTH_TOKEN")?.trim()
-    if (tokenVal.isNullOrBlank()) {
-        throw GradleException("No Modrinth token found! Create a 'modrinth.token' file in the project root or set MODRINTH_TOKEN.")
-    }
-    extra.set("modrinthToken", tokenVal)
-
+    val cliDryRun = findProperty("modrinthDryRun")?.toString()?.equals("true", ignoreCase = true)
     val cliReleaseType = findProperty("releaseType")?.toString()
     val cliChangelog = findProperty("changelog")?.toString()
     val cliAttachSources = findProperty("attachSources")?.toString()?.equals("true", ignoreCase = true)
-    val headlessMode = findProperty("modrinthHeadless")?.toString()?.equals("true", ignoreCase = true) == true
+    val cliEnvironment = findProperty("environment")?.toString()
+    val headlessMode = isGradleDryRun ||
+        findProperty("modrinthHeadless")?.toString()?.equals("true", ignoreCase = true) == true
+
+    val tokenFile = rootProject.file("modrinth.token")
+    val tokenVal = if (tokenFile.exists()) tokenFile.readText().trim() else System.getenv("MODRINTH_TOKEN")?.trim()
+    if (tokenVal.isNullOrBlank() && !(isGradleDryRun || cliDryRun == true)) {
+        throw GradleException("No Modrinth token found! Create a 'modrinth.token' file in the project root or set MODRINTH_TOKEN.")
+    }
+    extra.set("modrinthToken", tokenVal ?: "dryrun_token")
 
     if (headlessMode) {
         extra.set("modrinthReleaseType", cliReleaseType ?: "release")
         extra.set("modrinthChangelog", cliChangelog ?: "")
         extra.set("modrinthSkippedJars", emptyList<String>())
         extra.set("modrinthAttachSources", cliAttachSources ?: true)
+        extra.set("modrinthEnvironment", cliEnvironment ?: defaultEnv)
+        extra.set("modrinthDryRun", isGradleDryRun || (cliDryRun == true))
     } else {
         System.setProperty("java.awt.headless", "false")
 
@@ -74,7 +137,7 @@ if (isModrinthRun) {
 
         val panel = javax.swing.JPanel()
         panel.layout = javax.swing.BoxLayout(panel, javax.swing.BoxLayout.Y_AXIS)
-        panel.add(javax.swing.JLabel("Ready to upload JARs to Modrinth project '$modrinthProjectId'"))
+        panel.add(javax.swing.JLabel("Ready to upload JARs to Modrinth project '$modrinthProjectId' (oldest -> newest)"))
         panel.add(javax.swing.JLabel("Release Type: $releaseType  |  Version: $modVersion"))
         panel.add(javax.swing.Box.createRigidArea(java.awt.Dimension(0, 8)))
 
@@ -82,15 +145,17 @@ if (isModrinthRun) {
         val cbListPanel = javax.swing.JPanel()
         cbListPanel.layout = javax.swing.BoxLayout(cbListPanel, javax.swing.BoxLayout.Y_AXIS)
 
-        val versionProjects = subprojects.filter { it.name.contains("-") }.sortedBy { it.name }
-        versionProjects.forEach { sub ->
-            val parts = sub.name.split("-", limit = 2)
+        orderedUploadNames.forEach { projName ->
+            val parts = projName.split("-", limit = 2)
             val mcVer = parts[0]
             val loader = parts[1]
-            val loaderCap = loader.replaceFirstChar { it.uppercaseChar() }
-            val cb = javax.swing.JCheckBox("$modDisplayName $modVersion $loaderCap $mcVer  (${sub.name})")
+            val loaderCap = when (loader) {
+                "neoforge" -> "NeoForge"
+                else -> loader.replaceFirstChar { it.uppercaseChar() }
+            }
+            val cb = javax.swing.JCheckBox("$modDisplayName $modVersion $loaderCap $mcVer  ($projName)")
             cb.isSelected = true
-            checkBoxes[sub.name] = cb
+            checkBoxes[projName] = cb
             cbListPanel.add(cb)
         }
 
@@ -115,26 +180,22 @@ if (isModrinthRun) {
 
         panel.add(javax.swing.Box.createRigidArea(java.awt.Dimension(0, 8)))
         val attachSourcesCb = javax.swing.JCheckBox(
-            "Attach sources JAR (-sources.jar for Modrinth Maven IDE browsing)",
+            "Attach sources JAR (official sources-jar type for Modrinth Maven)",
             cliAttachSources ?: true
         )
         panel.add(attachSourcesCb)
+        val dryRunCb = javax.swing.JCheckBox(
+            "Dry-run (Minotaur debugMode — validate & print upload payloads without uploading)",
+            cliDryRun == true
+        )
+        panel.add(dryRunCb)
 
         panel.add(javax.swing.Box.createRigidArea(java.awt.Dimension(0, 8)))
-        panel.add(javax.swing.JLabel("Modrinth Environment Setting:"))
-        val envOptions = arrayOf(
-            "Don't change / Keep current",
-            "Client-side only",
-            "Client and server (optional on both, works best when installed on both sides)",
-            "Client and server (optional on server)",
-            "Client and server (required on both)",
-            "Client and server (optional on client)",
-            "Server-side only"
-        )
-        val envBox = javax.swing.JComboBox(envOptions)
-        envBox.selectedItem = if (envOptions.contains(defaultEnv)) defaultEnv else envOptions[0]
-        val updateEnvCb = javax.swing.JCheckBox("Update Modrinth project environment to selected option", false)
-        panel.add(updateEnvCb)
+        panel.add(javax.swing.JLabel("Environment (official Minotaur field):"))
+        val envBox = javax.swing.JComboBox(envChoices.keys.toTypedArray())
+        val initialEnvKey = envChoices.entries.firstOrNull { it.value.equals(cliEnvironment ?: defaultEnv, ignoreCase = true) }?.key
+            ?: envChoices.keys.first()
+        envBox.selectedItem = initialEnvKey
         panel.add(envBox)
 
         panel.add(javax.swing.Box.createRigidArea(java.awt.Dimension(0, 8)))
@@ -157,42 +218,14 @@ if (isModrinthRun) {
             throw GradleException("Modrinth upload cancelled by user.")
         }
 
-        if (updateEnvCb.isSelected && envBox.selectedItem != "Don't change / Keep current") {
-            val selectedEnv = envBox.selectedItem?.toString() ?: ""
-            val (clientSide, serverSide) = when (selectedEnv) {
-                "Client-side only" -> "required" to "unsupported"
-                "Client and server (optional on server)" -> "required" to "optional"
-                "Client and server (optional on both, works best when installed on both sides)" -> "optional" to "optional"
-                "Client and server (required on both)" -> "required" to "required"
-                "Client and server (optional on client)" -> "optional" to "required"
-                "Server-side only" -> "unsupported" to "required"
-                else -> null to null
-            }
-            if (clientSide != null && serverSide != null) {
-                try {
-                    val client = java.net.http.HttpClient.newHttpClient()
-                    val req = java.net.http.HttpRequest.newBuilder()
-                        .uri(java.net.URI.create("https://api.modrinth.com/v2/project/$modrinthProjectId"))
-                        .header("Authorization", tokenVal)
-                        .header("Content-Type", "application/json")
-                        .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString("""{"client_side":"$clientSide","server_side":"$serverSide"}"""))
-                        .build()
-                    val resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString())
-                    if (resp.statusCode() in 200..299) {
-                        println("[Modrinth] Updated project environment to '$selectedEnv'.")
-                    } else {
-                        println("[Modrinth] Environment update response (${resp.statusCode()}): ${resp.body()}")
-                    }
-                } catch (e: Exception) {
-                    println("[Modrinth] Failed to update project environment: ${e.message}")
-                }
-            }
-        }
+        val selectedEnvValue = envChoices[envBox.selectedItem?.toString()] ?: ""
 
         extra.set("modrinthReleaseType", releaseType)
         extra.set("modrinthChangelog", changelogInput)
         extra.set("modrinthSkippedJars", checkBoxes.filter { !it.value.isSelected }.map { it.key })
         extra.set("modrinthAttachSources", attachSourcesCb.isSelected)
+        extra.set("modrinthEnvironment", selectedEnvValue)
+        extra.set("modrinthDryRun", dryRunCb.isSelected)
     }
 } else {
     extra.set("modrinthToken", "")
@@ -200,6 +233,8 @@ if (isModrinthRun) {
     extra.set("modrinthChangelog", "")
     extra.set("modrinthSkippedJars", emptyList<String>())
     extra.set("modrinthAttachSources", false)
+    extra.set("modrinthEnvironment", defaultEnv)
+    extra.set("modrinthDryRun", false)
 }
 
 subprojects {
@@ -222,11 +257,28 @@ subprojects {
         }
         val jarTaskName = if (extra.has("releaseJarTaskName")) extra["releaseJarTaskName"].toString() else "remapJar"
         val attachSources = rootProject.extra["modrinthAttachSources"] as? Boolean ?: false
+        val envValue = rootProject.extra["modrinthEnvironment"]?.toString().orEmpty()
+        val dryRun = rootProject.extra["modrinthDryRun"] as? Boolean ?: false
         val sourcesTaskName = if (tasks.findByName("remapSourcesJar") != null) "remapSourcesJar" else "sourcesJar"
 
         val skippedJars = rootProject.extra["modrinthSkippedJars"] as? List<*> ?: emptyList<Any>()
+        val myIdx = orderedUploadNames.indexOf(project.name)
+        val precedingUploadTasks = if (myIdx > 0) orderedUploadNames.subList(0, myIdx).map { ":$it:modrinth" } else emptyList()
+
         tasks.withType<TaskModrinthUpload>().configureEach {
             onlyIf { !skippedJars.contains(project.name) }
+            usesService(modrinthUploadLock)
+            precedingUploadTasks.forEach { mustRunAfter(it) }
+            doFirst {
+                val tag = if (dryRun) "DRY-RUN" else "UPLOAD"
+                println("[Modrinth $tag ${myIdx + 1}/${orderedUploadNames.size}] $modDisplayName $modVersion ($rangeLabel $loaderCap) -> $gameVers")
+            }
+            doLast {
+                if (!dryRun) {
+                    // Guarantee strictly increasing 1s-resolution Modrinth timestamps & stay gentle on rate limits
+                    Thread.sleep(1100)
+                }
+            }
         }
 
         extensions.configure<ModrinthExtension>("modrinth") {
@@ -236,9 +288,15 @@ subprojects {
             versionNumber.set("$modVersion+$rangeLabel-$loaderStr")
             versionType.set(rootProject.extra["modrinthReleaseType"].toString())
             changelog.set(rootProject.extra["modrinthChangelog"].toString())
+            if (envValue.isNotBlank()) {
+                environment.set(envValue)
+            }
+            debugMode.set(dryRun)
             uploadFile.set(tasks.named(jarTaskName))
             if (attachSources && tasks.findByName(sourcesTaskName) != null) {
-                additionalFiles.add(tasks.named(sourcesTaskName))
+                additionalFiles {
+                    sourcesJar(tasks.named(sourcesTaskName))
+                }
             }
             gameVersions.addAll(gameVers)
             loaders.add(loaderStr)
@@ -248,17 +306,6 @@ subprojects {
                     required.project("fabric-api")
                 }
             }
-        }
-    }
-}
-
-gradle.projectsEvaluated {
-    val uploadProjects = subprojects
-        .filter { it.tasks.findByName("modrinth") != null }
-        .sortedBy { it.name }
-    for (i in 0 until uploadProjects.size - 1) {
-        uploadProjects[i + 1].tasks.named("modrinth").configure {
-            mustRunAfter(uploadProjects[i].tasks.named("modrinth"))
         }
     }
 }

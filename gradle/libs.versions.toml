@@ -2,7 +2,7 @@
 loom = "1.17.495"
 architecturyPlugin = "3.5.170"
 preprocessor = "dc13fe6d5b"
-minotaur = "2.8.7"
+minotaur = "2.10.0"
 
 [plugins]
 loom = { id = "dev.architectury.loom", version.ref = "loom" }
