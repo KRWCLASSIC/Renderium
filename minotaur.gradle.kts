@@ -294,9 +294,7 @@ subprojects {
             debugMode.set(dryRun)
             uploadFile.set(tasks.named(jarTaskName))
             if (attachSources && tasks.findByName(sourcesTaskName) != null) {
-                additionalFiles {
-                    sourcesJar(tasks.named(sourcesTaskName))
-                }
+                additionalFiles.add(tasks.named(sourcesTaskName))
             }
             gameVersions.addAll(gameVers)
             loaders.add(loaderStr)
