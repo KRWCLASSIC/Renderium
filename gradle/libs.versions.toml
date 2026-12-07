@@ -1,0 +1,13 @@
+[versions]
+loom = "1.17.495"
+architecturyPlugin = "3.5.170"
+preprocessor = "dc13fe6d5b"
+minotaur = "2.8.7"
+
+[plugins]
+loom = { id = "dev.architectury.loom", version.ref = "loom" }
+loomNoRemap = { id = "dev.architectury.loom-no-remap", version.ref = "loom" }
+architecturyPlugin = { id = "architectury-plugin", version.ref = "architecturyPlugin" }
+preprocessor = { id = "com.replaymod.preprocess", version.ref = "preprocessor" }
+preprocessorRoot = { id = "com.replaymod.preprocess-root", version.ref = "preprocessor" }
+minotaur = { id = "com.modrinth.minotaur", version.ref = "minotaur" }

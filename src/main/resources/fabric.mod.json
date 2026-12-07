@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "${description}",
+  "authors": ["KRW_CLASSIC"],
+  "contact": {
+    "homepage": "${homepage}",
+    "sources": "${sources}",
+    "issues": "${issues}"
+  },
+  "license": "${license}",
+  "icon": "icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "krw.mods.renderium.platform.RenderiumFabric"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "${fabricApiModId}": "*",
+    "minecraft": "${fabricMcRange}"
+  }
+}
