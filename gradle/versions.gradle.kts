@@ -44,6 +44,7 @@ val mcRange = when (mcVersion) {
     260102 -> McRange("26.1-26.1.2",    ">=26.1 <=26.1.2",    "[26.1,26.2)",     listOf("26.1", "26.1.1", "26.1.2"))
     260200 -> McRange("26.2",           "26.2",               "[26.2,26.3)",     listOf("26.2"))
     260300 -> McRange("26.3",           ">=26.3 <26.4",       "[26.3,26.4)",     listOf("26.3"))
+    260400 -> McRange("26.4",           ">=26.4 <26.5",       "[26.4,26.5)",     listOf("26.4"))
     else   -> McRange(mcVersionStr, mcVersionStr, "[$mcVersionStr]", listOf(mcVersionStr))
 }
 
@@ -78,6 +79,7 @@ if (loaderStr == "fabric") {
         260102 -> "0.155.4+26.1.2"
         260200 -> "0.161.1+26.2"
         260300 -> "0.169.0+26.3"
+        260400 -> "0.169.2+26.4"
         else   -> error("No Fabric API version for $mcVersionStr")
     }
 } else if (loaderStr == "forge") {
@@ -106,6 +108,7 @@ if (loaderStr == "fabric") {
         260102 -> "26.1.2.130"
         260200 -> "26.2.0.95"
         260300 -> "26.3.0.119"
+        260400 -> "26.4.0.0-beta"
         else   -> error("No NeoForge version for $mcVersionStr")
     }
 }

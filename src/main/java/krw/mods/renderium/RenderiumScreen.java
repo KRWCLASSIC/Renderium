@@ -186,7 +186,20 @@ public abstract class RenderiumScreen extends Screen {
     // =========================================================================
     // Rendering Bridge (1.16.5 - 26.3+)
     // =========================================================================
-    //#if MC >= 260100
+    //#if MC >= 260400
+    //$$ @Override
+    //$$ public void extractBackground(GuiGraphicsExtractor graphics) {
+    //$$     onRenderBackground(RenderiumGui.of(graphics), graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    //$$ }
+    //$$
+    //$$ @Override
+    //$$ public void extractRenderState(GuiGraphicsExtractor graphics) {
+    //$$     super.extractRenderState(graphics);
+    //$$     RenderiumGui gui = RenderiumGui.of(graphics);
+    //$$     onRender(gui, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    //$$     renderManagedWidgets(gui, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
+    //$$ }
+    //#elseif MC >= 260100
     //$$ @Override
     //$$ public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
     //$$     onRenderBackground(RenderiumGui.of(graphics), mouseX, mouseY, partialTicks);

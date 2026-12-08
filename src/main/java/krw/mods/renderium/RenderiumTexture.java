@@ -3,7 +3,10 @@ package krw.mods.renderium;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+//#if MC >= 260400
+//#else
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//#endif
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -68,8 +71,56 @@ public final class RenderiumTexture {
         return img;
     }
 
+    //#if MC >= 260400
+    //$$ /**
+    //$$  * 26.4 removed DynamicTexture: textures are TextureProviders that hand out GPU handles. This adapter keeps the
+    //$$  * CPU-side NativeImage next to its TextureResources so pixels can be edited and re-uploaded in place.
+    //$$  */
+    //$$ private static final class DynamicTexture {
+    //$$     private final net.minecraft.client.renderer.texture.TextureResources resources;
+    //$$     private NativeImage pixels;
+    //$$
+    //$$     DynamicTexture(String debugLabel, NativeImage image) {
+    //$$         this.pixels = image;
+    //$$         this.resources = net.minecraft.client.renderer.texture.TextureResources.from2dImage(() -> "renderium_" + debugLabel, image);
+    //$$     }
+    //$$
+    //$$     NativeImage getPixels() { return pixels; }
+    //$$
+    //$$     void upload() {
+    //$$         if (pixels != null) {
+    //$$             pixels.writeToGpuTexture(com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder(), resources.texture());
+    //$$         }
+    //$$     }
+    //$$
+    //$$     /** Frees the CPU pixels only; the GPU handle is owned (and closed) by the TextureManager. */
+    //$$     void close() {
+    //$$         if (pixels != null) {
+    //$$             pixels.close();
+    //$$             pixels = null;
+    //$$         }
+    //$$     }
+    //$$ }
+    //$$
+    //$$ private static final java.util.Map<net.minecraft.resources.Identifier, DynamicTexture> LIVE =
+    //$$         new java.util.concurrent.ConcurrentHashMap<>();
+    //$$
+    //$$ private static void registerTexture(RenderiumId id, DynamicTexture tex) {
+    //$$     DynamicTexture old = LIVE.put(id.unwrap(), tex);
+    //$$     Minecraft.getInstance().getTextureManager().registerProvider(id.unwrap(),
+    //$$             new net.minecraft.client.renderer.texture.ExternalTextureProvider(tex.resources));
+    //$$     if (old != null && old != tex) old.close();
+    //$$ }
+    //#else
+    private static void registerTexture(RenderiumId id, DynamicTexture tex) {
+        Minecraft.getInstance().getTextureManager().register(id.unwrap(), tex);
+    }
+    //#endif
+
     private static DynamicTexture newTexture(String debugLabel, NativeImage image) {
-        //#if MC >= 12105
+        //#if MC >= 260400
+        //$$ return new DynamicTexture(debugLabel, image);
+        //#elseif MC >= 12105
         //$$ return new DynamicTexture(() -> "renderium_" + debugLabel, image);
         //#else
         return new DynamicTexture(image);
@@ -82,7 +133,7 @@ public final class RenderiumTexture {
 
     public static RenderiumId registerDynamic(String debugLabel, NativeImage image) {
         RenderiumId loc = newDynamicId(debugLabel);
-        Minecraft.getInstance().getTextureManager().register(loc.unwrap(), newTexture(debugLabel, image));
+        registerTexture(loc, newTexture(debugLabel, image));
         return loc;
     }
 
@@ -162,7 +213,7 @@ public final class RenderiumTexture {
             int w = owned.getWidth();
             int h = owned.getHeight();
             DynamicTexture fresh = newTexture(label, owned);
-            Minecraft.getInstance().getTextureManager().register(id.unwrap(), fresh);
+            registerTexture(id, fresh);
             // TextureManager.register already closes the replaced texture; only close it if still open.
             if (old != fresh && old.getPixels() != null) old.close();
             texture = fresh;
@@ -192,7 +243,7 @@ public final class RenderiumTexture {
         int h = initial.getHeight();
         RenderiumId loc = newDynamicId(debugLabel);
         DynamicTexture tex = newTexture(debugLabel, initial);
-        Minecraft.getInstance().getTextureManager().register(loc.unwrap(), tex);
+        registerTexture(loc, tex);
         return new DynamicHandle(debugLabel, loc, tex, w, h);
     }
 
@@ -203,6 +254,10 @@ public final class RenderiumTexture {
     public static void release(RenderiumId id) {
         if (id == null) return;
         Minecraft.getInstance().getTextureManager().release(id.unwrap());
+        //#if MC >= 260400
+        //$$ DynamicTexture owned = LIVE.remove(id.unwrap());
+        //$$ if (owned != null) owned.close();
+        //#endif
     }
 
     public static RenderiumId getWhitePixel() {

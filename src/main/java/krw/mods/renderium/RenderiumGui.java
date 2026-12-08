@@ -10,7 +10,10 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Collections;
 import java.util.List;
 
-//#if MC >= 260100
+//#if MC >= 260400
+//$$ import net.minecraft.client.gui.GuiGraphicsExtractor;
+//$$ import net.minecraft.client.gui.GuiPipeline;
+//#elseif MC >= 260100
 //$$ import net.minecraft.client.gui.GuiGraphicsExtractor;
 //$$ import net.minecraft.client.renderer.RenderPipelines;
 //#elseif MC >= 12106
@@ -254,7 +257,9 @@ public final class RenderiumGui {
     // =========================================================================
     public void blit(RenderiumId tex, int x, int y, int drawW, int drawH,
                      float u, float v, int regionW, int regionH, int texW, int texH, int argbTint) {
-        //#if MC >= 12106
+        //#if MC >= 260400
+        //$$ handle.blit(GuiPipeline.TEXTURED, tex.unwrap(), x, y, u, v, drawW, drawH, regionW, regionH, texW, texH, argbTint);
+        //#elseif MC >= 12106
         //$$ handle.blit(RenderPipelines.GUI_TEXTURED, tex.unwrap(), x, y, u, v, drawW, drawH, regionW, regionH, texW, texH, argbTint);
         //#elseif MC >= 12102
         //$$ handle.blit(RenderType::guiTextured, tex.unwrap(), x, y, u, v, drawW, drawH, regionW, regionH, texW, texH, argbTint);
@@ -306,7 +311,9 @@ public final class RenderiumGui {
     }
 
     public void blitSprite(RenderiumId sprite, int x, int y, int w, int h, int argbTint) {
-        //#if MC >= 12106
+        //#if MC >= 260400
+        //$$ handle.blitSprite(GuiPipeline.TEXTURED, sprite.unwrap(), x, y, w, h, argbTint);
+        //#elseif MC >= 12106
         //$$ handle.blitSprite(RenderPipelines.GUI_TEXTURED, sprite.unwrap(), x, y, w, h, argbTint);
         //#elseif MC >= 12102
         //$$ handle.blitSprite(RenderType::guiTextured, sprite.unwrap(), x, y, w, h, argbTint);

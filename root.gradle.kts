@@ -102,6 +102,11 @@ preprocess {
     fabric2603.link(fabric2602)
     val neo2603 = createNode("26.3-neoforge", 260300, null)
     neo2603.link(fabric2603)
+
+    val fabric2604 = createNode("26.4-fabric", 260400, null)
+    fabric2604.link(fabric2603)
+    val neo2604 = createNode("26.4-neoforge", 260400, null)
+    neo2604.link(fabric2604)
 }
 
 apply(from = "minotaur.gradle.kts")

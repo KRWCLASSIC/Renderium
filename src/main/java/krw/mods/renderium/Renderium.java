@@ -65,8 +65,13 @@ public final class Renderium {
 
     /** Plays the vanilla UI button click sound. */
     public static void playClickSound() {
+        //#if MC >= 260400
+        //$$ Minecraft.getInstance().getSoundManager().play(
+        //$$     net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK));
+        //#else
         Minecraft.getInstance().getSoundManager().play(
             net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        //#endif
     }
 
     public static boolean hasOverlay() {
@@ -114,14 +119,22 @@ public final class Renderium {
     public static double getMouseX() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getWindow() == null) return 0.0;
+        //#if MC >= 260400
+        //$$ return mc.mouseHandler.getScaledXPos(mc.getWindow());
+        //#else
         return mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth());
+        //#endif
     }
 
     /** Mouse Y in GUI-scaled coordinates. */
     public static double getMouseY() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getWindow() == null) return 0.0;
+        //#if MC >= 260400
+        //$$ return mc.mouseHandler.getScaledYPos(mc.getWindow());
+        //#else
         return mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight());
+        //#endif
     }
 
     public static String getClipboard() {

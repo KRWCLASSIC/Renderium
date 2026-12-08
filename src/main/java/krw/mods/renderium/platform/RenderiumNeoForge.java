@@ -42,7 +42,11 @@
 //$$     }
 //$$
 //$$     private static void registerHud() {
-//#if MC >= 12100
+//#if MC >= 260400
+//$$         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderGuiEvent.Post.class, e -> {
+//$$             RenderiumHud.fireHudRender(RenderiumGui.of(e.getGuiGraphics()), e.getGuiGraphics().deltaTracker().getGameTimeDeltaPartialTick(false));
+//$$         });
+//#elseif MC >= 12100
 //$$         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderGuiEvent.Post.class, e -> {
 //$$             RenderiumHud.fireHudRender(RenderiumGui.of(e.getGuiGraphics()), e.getPartialTick().getGameTimeDeltaPartialTick(false));
 //$$         });

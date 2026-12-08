@@ -1,6 +1,6 @@
 # Renderium
 
-Renderium is a small client-side library mod that wraps Minecraft's 2D rendering, screens, input, and dynamic textures behind one consistent API from 1.16 up to 26.3, across **Fabric**, **Forge**, and **NeoForge**.
+Renderium is a small client-side library mod that wraps Minecraft's 2D rendering, screens, input, and dynamic textures behind one consistent API from 1.16 up to 26.4, across **Fabric**, **Forge**, and **NeoForge**.
 
 This project aims to stop maintaining dozens of #if branches every time Mojang changes stuff like PoseStack or GuiGraphics, or switches input backends. If you have a mod with custom UIs or HUD overlays, this saves you from rewriting the same compatibility glue over and over.
 

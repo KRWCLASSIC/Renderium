@@ -85,7 +85,10 @@ listOf(
     "26.2-neoforge",
     // 26.3 (unobfuscated)
     "26.3-fabric",
-    "26.3-neoforge"
+    "26.3-neoforge",
+    // 26.4 (unobfuscated)
+    "26.4-fabric",
+    "26.4-neoforge"
 ).forEach { version ->
     include(":$version")
     project(":$version").apply {
